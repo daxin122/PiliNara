@@ -49,7 +49,7 @@ mkdir Payload
 ditto build/ios/iphoneos/Runner.app Payload/Runner.app
 app=Payload/Runner.app
 find "$app/Frameworks" -type d -name '*.framework' -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
-xcrun lipo -verify_arch arm64 "$app/Runner"
+xcrun lipo "$app/Runner" -verify_arch arm64
 test -s "$app/Frameworks/App.framework/App"
 LC_ALL=C grep -aq 'liquid_glass/tab_bar' "$app/Runner"
 plutil -lint "$app/Info.plist"
