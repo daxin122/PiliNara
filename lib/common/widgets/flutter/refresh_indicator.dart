@@ -146,6 +146,7 @@ class RefreshIndicator extends StatefulWidget {
   const RefreshIndicator({
     super.key,
     required this.onRefresh,
+    this.indicatorOffset = 0,
     this.color,
     this.backgroundColor,
     this.notificationPredicate = defaultScrollNotificationPredicate,
@@ -177,7 +178,7 @@ class RefreshIndicator extends StatefulWidget {
   ///
   ///  * [displacement], can be used to change the distance from the edge that
   ///    the indicator settles.
-  // final double edgeOffset;
+  final double indicatorOffset;
 
   /// A function that's called when the user has dragged the refresh indicator
   /// far enough to demonstrate that they want the app to refresh. The returned
@@ -297,10 +298,7 @@ class RefreshIndicatorState extends State<RefreshIndicator>
     } else {
       // Respect the alpha of the given color.
       _valueColor = _positionController.drive(
-        ColorTween(
-          begin: color.withValues(alpha: 0),
-          end: color,
-        ).chain(
+        ColorTween(begin: color.withValues(alpha: 0), end: color).chain(
           CurveTween(curve: const Interval(0.0, 1.0 / _kDragSizeFactorLimit)),
         ),
       );
@@ -524,14 +522,17 @@ class RefreshIndicatorState extends State<RefreshIndicator>
       position: _positionFactor,
       indicator: _status == null
           ? null
-          : AnimatedBuilder(
-              animation: _positionController,
-              builder: (context, child) => RefreshProgressIndicator(
-                value: showIndeterminateIndicator ? null : _value.value,
-                valueColor: _valueColor,
-                backgroundColor: widget.backgroundColor,
-                strokeWidth: widget.strokeWidth,
-                elevation: widget.elevation,
+          : Transform.translate(
+              offset: Offset(0, widget.indicatorOffset),
+              child: AnimatedBuilder(
+                animation: _positionController,
+                builder: (context, child) => RefreshProgressIndicator(
+                  value: showIndeterminateIndicator ? null : _value.value,
+                  valueColor: _valueColor,
+                  backgroundColor: widget.backgroundColor,
+                  strokeWidth: widget.strokeWidth,
+                  elevation: widget.elevation,
+                ),
               ),
             ),
     );
@@ -614,9 +615,7 @@ class RefreshIndicatorState extends State<RefreshIndicator>
 typedef refreshIndicator = RefreshIndicator;
 
 class RefreshScrollBehavior extends CustomScrollBehavior {
-  const RefreshScrollBehavior({
-    required this.scrollPhysics,
-  });
+  const RefreshScrollBehavior({required this.scrollPhysics});
 
   final RefreshScrollPhysicsMixin scrollPhysics;
 
@@ -628,10 +627,7 @@ class RefreshScrollBehavior extends CustomScrollBehavior {
 
 class RefreshScrollPhysics extends ClampingScrollPhysics
     with RefreshScrollPhysicsMixin {
-  const RefreshScrollPhysics({
-    super.parent,
-    required this.onDrag,
-  });
+  const RefreshScrollPhysics({super.parent, required this.onDrag});
 
   @override
   final OnDrag onDrag;

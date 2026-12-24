@@ -38,12 +38,16 @@ class _RcmdPageState extends State<RcmdPage>
       margin: const .symmetric(horizontal: Style.safeSpace),
       decoration: const BoxDecoration(borderRadius: Style.mdRadius),
       child: refreshIndicator(
+        indicatorOffset: HomePreviewScope.headerOf(context),
         key: HomePreviewScope.of(context) ? null : controller.refreshKey,
         onRefresh: controller.onRefresh,
         child: CustomScrollView(
           controller: controller.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverToBoxAdapter(
+              child: SizedBox(height: HomePreviewScope.headerOf(context)),
+            ),
             SliverPadding(
               padding: .only(
                 top: Style.cardSpace,

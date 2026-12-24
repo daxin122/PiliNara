@@ -43,16 +43,8 @@ class _HotPageState extends State<HotPage>
         spacing: 4,
         mainAxisSize: MainAxisSize.min,
         children: [
-          NetworkImgLayer(
-            width: 35,
-            height: 35,
-            type: .emote,
-            src: iconUrl,
-          ),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 12),
-          ),
+          NetworkImgLayer(width: 35, height: 35, type: .emote, src: iconUrl),
+          Text(title, style: const TextStyle(fontSize: 12)),
         ],
       ),
     );
@@ -62,12 +54,16 @@ class _HotPageState extends State<HotPage>
   Widget build(BuildContext context) {
     super.build(context);
     return refreshIndicator(
+      indicatorOffset: HomePreviewScope.headerOf(context),
       key: HomePreviewScope.of(context) ? null : controller.refreshKey,
       onRefresh: controller.onRefresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         controller: controller.scrollController,
         slivers: [
+          SliverToBoxAdapter(
+            child: SizedBox(height: HomePreviewScope.headerOf(context)),
+          ),
           if (Pref.showHotRcmd)
             SliverToBoxAdapter(
               child: Padding(
@@ -113,9 +109,7 @@ class _HotPageState extends State<HotPage>
             ),
           SliverPadding(
             padding: EdgeInsets.only(top: 7, bottom: MainBarInset.of(context)),
-            sliver: Obx(
-              () => _buildBody(controller.loadingState.value),
-            ),
+            sliver: Obx(() => _buildBody(controller.loadingState.value)),
           ),
         ],
       ),
