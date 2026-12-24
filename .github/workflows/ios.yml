@@ -13,7 +13,7 @@ on:
 jobs:
   build-macos-app:
     name: Release IOS
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -40,7 +40,16 @@ jobs:
           ln -sf ./build/ios/iphoneos Payload
           # make AltSign happy...
           find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
-          zip -r9 PiliNara_ios_${{env.version}}.ipa Payload/runner.app
+          zip -r9 PiliNara_ios_${{env.version}}.ipa Payload/Runner.app
+
+      - name: Check IPA contents
+        run: |
+          unzip -tq PiliNara_ios_*.ipa
+          test -s Payload/Runner.app/Runner
+          test -s Payload/Runner.app/Frameworks/App.framework/App
+          xcrun lipo -verify_arch arm64 Payload/Runner.app/Runner
+          grep -aq 'liquid_glass/tab_bar' Payload/Runner.app/Runner
+          plutil -lint Payload/Runner.app/Info.plist
 
       - name: Release
         if: ${{ github.event.inputs.tag != '' }}
