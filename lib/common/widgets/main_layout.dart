@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
+import 'package:PiliPlus/glass/glass_tab_bar.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
 
@@ -11,11 +12,13 @@ class MainLayout
     required this.sideBar,
     required this.bottomNav,
     required this.body,
+    this.glass = false,
   });
 
   final Widget? sideBar;
   final Widget? bottomNav;
   final Widget body;
+  final bool glass;
 
   @override
   Iterable<MainType> get slots => MainType.values;
@@ -24,7 +27,7 @@ class MainLayout
   Widget? childForSlot(slot) => switch (slot) {
     .sideBar => sideBar,
     .bottomNav => bottomNav,
-    .body => body,
+    .body => MainBarInset(glass: glass, child: body),
   };
 
   @override
@@ -106,4 +109,19 @@ class _RenderMainLayout extends RenderBox
     doPaint(body);
     doPaint(bottomNav);
   }
+}
+
+/// Keep standalone pages and the rail layout on their original insets.
+class MainBarInset extends InheritedWidget {
+  const MainBarInset({super.key, required this.glass, required super.child});
+
+  final bool glass;
+
+  static double of(BuildContext context, {double fallback = 100}) =>
+      context.dependOnInheritedWidgetOfExactType<MainBarInset>()?.glass == true
+      ? GlassTabBar.coverOf(context)
+      : fallback;
+
+  @override
+  bool updateShouldNotify(MainBarInset oldWidget) => glass != oldWidget.glass;
 }

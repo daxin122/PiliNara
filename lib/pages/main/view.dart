@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
+import 'package:PiliPlus/glass/glass_tab_bar.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -159,18 +159,26 @@ class _MainAppState extends PopScopeState<MainApp>
     if (_mainController.navigationBars.length > 1) {
       if (_mainController.floatingNavBar) {
         bottomNav = Obx(
-          () => FloatingNavigationBar(
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => FloatingNavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+          () => GlassTabBar(
+            onSelected: _mainController.setIndex,
+            selected: _mainController.selectedIndex.value,
+            brightness: _colorScheme.brightness,
+            tint: _colorScheme.primary,
+            tabs: [
+              for (final type in _mainController.navigationBars)
+                GlassTab(
+                  label: type.label,
+                  symbol: type.symbol,
+                  selectedSymbol: '${type.symbol}.fill',
+                  icon: type.icon.icon!,
+                  selectedIcon: type.selectIcon.icon,
+                  badge: type == .dynamics && _mainController.dynCount.value > 0
+                      ? _mainController.dynamicBadgeMode == .number
+                            ? _mainController.dynCount.value.toString()
+                            : ''
+                      : null,
+                ),
+            ],
           ),
         );
       } else if (_mainController.enableMYBar) {
@@ -216,10 +224,7 @@ class _MainAppState extends PopScopeState<MainApp>
         if (_mainController.barOffset case final barOffset?) {
           return Obx(
             () => FractionalTranslation(
-              translation: Offset(
-                0.0,
-                barOffset.value / Style.topBarHeight,
-              ),
+              translation: Offset(0.0, barOffset.value / Style.topBarHeight),
               child: bottomNav,
             ),
           );
@@ -280,10 +285,7 @@ class _MainAppState extends PopScopeState<MainApp>
                                 )
                               : Text(e.label),
                           icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
-                          ),
+                          selectedIcon: _buildIcon(type: e, selected: true),
                         ),
                       )
                       .toList(),
@@ -342,7 +344,9 @@ class _MainAppState extends PopScopeState<MainApp>
     Widget? bottomNav;
     final EdgeInsets padding;
     if (_mainController.useBottomNav) {
-      bottomNav = _bottomNav;
+      if (MediaQuery.viewInsetsOf(context).bottom == 0) {
+        bottomNav = _bottomNav;
+      }
       if (bottomNav != null) {
         bottomNav = MediaQuery.removePadding(
           context: context,
@@ -368,12 +372,16 @@ class _MainAppState extends PopScopeState<MainApp>
     final mainLayout = MainLayout(
       sideBar: sideBar,
       bottomNav: bottomNav,
+      glass: _mainController.floatingNavBar && bottomNav != null,
       body: Padding(padding: padding, child: child),
     );
     child = Material(
       child: Pref.enableGradientBg
           ? Stack(
-              children: [Positioned.fill(child: _gradientBg()), mainLayout],
+              children: [
+                Positioned.fill(child: _gradientBg()),
+                mainLayout,
+              ],
             )
           : mainLayout,
     );
@@ -418,19 +426,17 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget _buildIcon({required NavigationBarType type, bool selected = false}) {
     final icon = selected ? type.selectIcon : type.icon;
     return type == .dynamics
-        ? Obx(
-            () {
-              final dynCount = _mainController.dynCount.value;
-              return Badge(
-                isLabelVisible: dynCount > 0,
-                label: _mainController.dynamicBadgeMode == .number
-                    ? Text(dynCount.toString())
-                    : null,
-                padding: const .symmetric(horizontal: 6),
-                child: icon,
-              );
-            },
-          )
+        ? Obx(() {
+            final dynCount = _mainController.dynCount.value;
+            return Badge(
+              isLabelVisible: dynCount > 0,
+              label: _mainController.dynamicBadgeMode == .number
+                  ? Text(dynCount.toString())
+                  : null,
+              padding: const .symmetric(horizontal: 6),
+              child: icon,
+            );
+          })
         : icon;
   }
 
@@ -442,10 +448,7 @@ class _MainAppState extends PopScopeState<MainApp>
         msgBadge(_mainController),
         IconButton(
           tooltip: '搜索',
-          icon: const Icon(
-            Icons.search_outlined,
-            semanticLabel: '搜索',
-          ),
+          icon: const Icon(Icons.search_outlined, semanticLabel: '搜索'),
           onPressed: () => Get.toNamed('/search'),
         ),
       ],

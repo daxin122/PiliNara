@@ -28,6 +28,12 @@ enum NavigationBarType implements EnumWithLabel {
 
   @override
   final String label;
+  String get symbol => switch (this) {
+    home => 'house',
+    dynamics => 'play.circle',
+    mine => 'person',
+  };
+
   final Icon icon;
   final Icon selectIcon;
   final Widget page;
