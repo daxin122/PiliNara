@@ -42,13 +42,21 @@ jobs:
           find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
           zip -r9 PiliNara_ios_${{env.version}}.ipa Payload/Runner.app
 
+      - name: Upload ios release
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: iOS-release
+          path: PiliNara_ios_*.ipa
+          if-no-files-found: error
+
       - name: Check IPA contents
         run: |
           unzip -tq PiliNara_ios_*.ipa
           test -s Payload/Runner.app/Runner
           test -s Payload/Runner.app/Frameworks/App.framework/App
-          xcrun lipo -verify_arch arm64 Payload/Runner.app/Runner
-          grep -aq 'liquid_glass/tab_bar' Payload/Runner.app/Runner
+          xcrun lipo Payload/Runner.app/Runner -verify_arch arm64
+          LC_ALL=C grep -aq 'liquid_glass/tab_bar' Payload/Runner.app/Runner
           plutil -lint Payload/Runner.app/Info.plist
 
       - name: Release
@@ -60,10 +68,3 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: |
             PiliNara_ios_*.ipa
-
-      - name: Upload ios release
-        uses: actions/upload-artifact@v7
-        with:
-          archive: false
-          name: iOS-release
-          path: PiliNara_ios_*.ipa
