@@ -86,11 +86,19 @@ class GlassTabBar extends StatefulWidget {
   /// How much of the bottom of the page the bar covers: use it as the bottom padding of scrolling pages.
   /// Pass the same [forceDart] you give the bar.
   static double coverOf(BuildContext context, {bool forceDart = false}) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    if (GlassSupport.native && !forceDart) {
-      return slotHeight + (bottom > 12 ? bottom - 12 : 0);
+    final native = GlassSupport.native && !forceDart;
+    return (native ? slotHeight : dartBarHeight) + _bottomGap(context, native);
+  }
+
+  static double _bottomGap(BuildContext context, bool native) {
+    final safe = MediaQuery.paddingOf(context).bottom;
+    if (!native && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) {
+      return safe > 0 ? safe : 16;
     }
-    return dartBarHeight + (bottom > 0 ? bottom : 16);
+    // An iPhone with a 34 pt safe area leaves 18 pt below the visible pill.
+    // UIKit centers its ~62 pt bar in a 96 pt slot, already leaving 17 pt.
+    final gap = (safe - 16).clamp(18.0, double.infinity).toDouble();
+    return native ? gap - (slotHeight - 62) / 2 : gap;
   }
 
   @override
@@ -185,12 +193,12 @@ class _GlassTabBarState extends State<GlassTabBar> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
+    final bottom = GlassTabBar._bottomGap(context, _native);
 
     if (!_native) {
       _forgetNativeView();
       return Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, bottom > 0 ? bottom : 16),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, bottom),
         child: _DartTabBar(
           tabs: widget.tabs,
           selected: widget.selected,
@@ -204,7 +212,7 @@ class _GlassTabBarState extends State<GlassTabBar> {
     }
 
     return Padding(
-      padding: EdgeInsets.only(bottom: bottom > 12 ? bottom - 12 : 0),
+      padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
         height: GlassTabBar.slotHeight,
         child: UiKitView(
