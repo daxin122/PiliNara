@@ -1,0 +1,228 @@
+diff --git a/package.json b/package.json
+index 6eaceb0..ef84a08 100755
+--- a/package.json
++++ b/package.json
+@@ -57,6 +57,7 @@
+     "expo-device": "~58.0.5",
+     "expo-file-system": "~58.0.13",
+     "expo-font": "~58.0.11",
++    "expo-glass-effect": "~58.0.6",
+     "expo-haptics": "~58.0.7",
+     "expo-image": "~58.0.18",
+     "expo-linear-gradient": "~58.0.3",
+diff --git a/src/navigations/tab-bar/index.tsx b/src/navigations/tab-bar/index.tsx
+index 59c8656..73be87f 100644
+--- a/src/navigations/tab-bar/index.tsx
++++ b/src/navigations/tab-bar/index.tsx
+@@ -5,15 +5,9 @@
+  * @Last Modified time: 2026-07-16 22:31:19
+  */
+ import { observer } from 'mobx-react'
+-import { Flex } from '@components/flex'
+-import { SafeAreaBottom } from '@components/safe-area-bottom'
+-import { BlurView } from '@_/base/blur-view'
+-import { _ } from '@stores'
+-import { stl } from '@utils'
+-import { IOS } from '@constants'
+ import { TAB_CONFIG_BY_NAME } from './config'
+ import TabBarItem, { EVENT_APP_TAB_PRESS } from './item'
+-import { styles } from './styles'
++import TabBarSurface from './surface'
+ 
+ export { EVENT_APP_TAB_PRESS }
+ 
+@@ -24,20 +18,17 @@ function TabBar({ state, descriptors, navigation }: Props) {
+   if (focusedOptions.tabBarVisible === false) return null
+ 
+   return (
+-    <SafeAreaBottom style={stl(IOS && styles.tabBar)} type={_.ios('height', 'bottom')}>
+-      <Flex style={styles.tabBar} align={_.ios('start', 'center')}>
+-        {IOS && <BlurView style={_.absoluteFill} />}
+-        {state.routes.map((route, index: number) => (
+-          <TabBarItem
+-            key={route.name}
+-            navigation={navigation}
+-            route={route}
+-            config={TAB_CONFIG_BY_NAME[route.name]}
+-            isFocused={state.index === index}
+-          />
+-        ))}
+-      </Flex>
+-    </SafeAreaBottom>
++    <TabBarSurface state={state}>
++      {state.routes.map((route, index: number) => (
++        <TabBarItem
++          key={route.name}
++          navigation={navigation}
++          route={route}
++          config={TAB_CONFIG_BY_NAME[route.name]}
++          isFocused={state.index === index}
++        />
++      ))}
++    </TabBarSurface>
+   )
+ }
+ 
+diff --git a/src/navigations/tab-bar/styles.ts b/src/navigations/tab-bar/styles.ts
+index a324bfa..acbb79b 100644
+--- a/src/navigations/tab-bar/styles.ts
++++ b/src/navigations/tab-bar/styles.ts
+@@ -19,11 +19,31 @@ export const styles = _.create({
+     elevation: 0,
+     overflow: 'hidden'
+   },
+-  item: {
++  dock: {
++    position: 'absolute',
++    alignItems: 'center'
++  },
++  capsule: {
++    width: '100%',
++    maxWidth: 540,
++    padding: 4
++  },
++  glass: {
++    ..._.absoluteFill,
++    borderRadius: 29
++  },
++  frost: {
++    ..._.absoluteFill,
++    borderRadius: 29,
++    overflow: 'hidden'
++  },
++  track: {
++    flexDirection: 'row',
+     height: 50
+   },
+-  icon: {
+-    width: 24,
+-    height: 24
++  indicator: {
++    position: 'absolute',
++    height: 50,
++    borderRadius: 25
+   }
+ })
+diff --git a/src/navigations/tab-bar/types.ts b/src/navigations/tab-bar/types.ts
+index 0706bda..f7d04fa 100644
+--- a/src/navigations/tab-bar/types.ts
++++ b/src/navigations/tab-bar/types.ts
+@@ -4,6 +4,7 @@
+  * @Last Modified by: czy0729
+  * @Last Modified time: 2026-11-29 12:00:00
+  */
++import type { PropsWithChildren } from 'react'
+ import type { IconfontNames, Navigation, Paths } from '@types'
+ 
+ /** 底部 Tab 路由名集合 (BOTTOM_TABS 名称的唯一定义来源) */
+@@ -59,3 +60,5 @@ export type Props = {
+   descriptors: Descriptors
+   navigation: Navigation
+ }
++
++export type SurfaceProps = PropsWithChildren<Pick<Props, 'state'>>
+diff --git a/src/navigations/tab-bar/surface.ios.tsx b/src/navigations/tab-bar/surface.ios.tsx
+new file mode 100644
+index 0000000..79d2b9f
+--- /dev/null
++++ b/src/navigations/tab-bar/surface.ios.tsx
+@@ -0,0 +1,70 @@
++/*
++ * @Author: Codex
++ * @Date: 2026-12-25
++ * @Last Modified by: Codex
++ * @Last Modified time: 2026-12-25
++ *
++ * iOS 底栏：系统玻璃背景和跟随路由的选中指示器
++ */
++import { View } from 'react-native'
++import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
++import { useSafeAreaInsets } from 'react-native-safe-area-context'
++import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect'
++import { observer } from 'mobx-react'
++import { BlurView } from '@_/base/blur-view'
++import { _ } from '@stores'
++import { stl } from '@utils'
++import { styles } from './styles'
++
++import type { SurfaceProps } from './types'
++
++const nativeGlass = isLiquidGlassAvailable() && isGlassEffectAPIAvailable()
++
++function TabBarSurface({ state, children }: SurfaceProps) {
++  const { bottom, left, right } = useSafeAreaInsets()
++  const index = state.index
++  const width = 100 / state.routes.length
++  const selected = useAnimatedStyle(() => ({
++    left: withTiming(`${width * index}%` as const, { duration: 240 }),
++    width: `${width}%` as const
++  }))
++
++  return (
++    <View
++      pointerEvents='box-none'
++      style={stl(styles.dock, {
++        bottom: Math.max(8, bottom - 10),
++        left: left + 12,
++        right: right + 12
++      })}
++    >
++      <View style={styles.capsule}>
++        {nativeGlass ? (
++          <GlassView
++            pointerEvents='none'
++            style={styles.glass}
++            glassEffectStyle='regular'
++            colorScheme={_.isDark ? 'dark' : 'light'}
++          />
++        ) : (
++          <View pointerEvents='none' style={styles.frost}>
++            <BlurView style={_.absoluteFill} />
++          </View>
++        )}
++        <View style={styles.track}>
++          <Animated.View
++            pointerEvents='none'
++            style={[
++              styles.indicator,
++              { backgroundColor: _.select('rgba(0,0,0,0.08)', 'rgba(255,255,255,0.16)') },
++              selected
++            ]}
++          />
++          {children}
++        </View>
++      </View>
++    </View>
++  )
++}
++
++export default observer(TabBarSurface)
+diff --git a/src/navigations/tab-bar/surface.tsx b/src/navigations/tab-bar/surface.tsx
+new file mode 100644
+index 0000000..c2fccb5
+--- /dev/null
++++ b/src/navigations/tab-bar/surface.tsx
+@@ -0,0 +1,23 @@
++/*
++ * @Author: Codex
++ * @Date: 2026-12-25
++ * @Last Modified by: Codex
++ * @Last Modified time: 2026-12-25
++ *
++ * 非 iOS 底部导航容器
++ */
++import { Flex } from '@components/flex'
++import { SafeAreaBottom } from '@components/safe-area-bottom'
++import { styles } from './styles'
++
++import type { SurfaceProps } from './types'
++
++export default function TabBarSurface({ children }: SurfaceProps) {
++  return (
++    <SafeAreaBottom type='bottom'>
++      <Flex style={styles.tabBar} align='center'>
++        {children}
++      </Flex>
++    </SafeAreaBottom>
++  )
++}
