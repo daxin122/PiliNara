@@ -220,7 +220,7 @@ jobs:
           mkdir -p "$payload_root/Payload"
           cp -R "$app_path" "$payload_root/Payload/"
 
-          asset_name="Bangumi-LiquidGlass-v${{ env.VERSION }}.ipa"
+          asset_name="Bangumi-UITabBar-v${{ env.VERSION }}.ipa"
           target_ipa="$GITHUB_WORKSPACE/$asset_name"
           (cd "$payload_root" && zip -qr "$target_ipa" Payload)
 
@@ -267,7 +267,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bangumi-unsigned-ipa-v${{ env.VERSION }}
+          name: bangumi-uitabbar-ipa-v${{ env.VERSION }}
           path: |
             ${{ env.IPA_PATH }}
             ${{ env.SHA_PATH }}

@@ -1,17 +1,5 @@
-diff --git a/package.json b/package.json
-index 6eaceb0..ef84a08 100755
---- a/package.json
-+++ b/package.json
-@@ -57,6 +57,7 @@
-     "expo-device": "~58.0.5",
-     "expo-file-system": "~58.0.13",
-     "expo-font": "~58.0.11",
-+    "expo-glass-effect": "~58.0.6",
-     "expo-haptics": "~58.0.7",
-     "expo-image": "~58.0.18",
-     "expo-linear-gradient": "~58.0.3",
 diff --git a/src/navigations/tab-bar/index.tsx b/src/navigations/tab-bar/index.tsx
-index 59c8656..73be87f 100644
+index 59c8656..9670592 100644
 --- a/src/navigations/tab-bar/index.tsx
 +++ b/src/navigations/tab-bar/index.tsx
 @@ -5,15 +5,9 @@
@@ -49,7 +37,7 @@ index 59c8656..73be87f 100644
 -        ))}
 -      </Flex>
 -    </SafeAreaBottom>
-+    <TabBarSurface state={state}>
++    <TabBarSurface state={state} navigation={navigation}>
 +      {state.routes.map((route, index: number) => (
 +        <TabBarItem
 +          key={route.name}
@@ -63,11 +51,67 @@ index 59c8656..73be87f 100644
    )
  }
  
+diff --git a/src/navigations/tab-bar/item/index.tsx b/src/navigations/tab-bar/item/index.tsx
+index e0148cb..63aa19f 100644
+--- a/src/navigations/tab-bar/item/index.tsx
++++ b/src/navigations/tab-bar/item/index.tsx
+@@ -18,26 +18,36 @@ import type { Props } from './types'
+ 
+ export const EVENT_APP_TAB_PRESS = 'appTabPress'
+ 
+-function TabBarItem({ navigation, route, config, isFocused }: Props) {
+-  const isHorizontal = WSA || _.isPad || _.isLandscape
++export function pressTab({
++  navigation,
++  route,
++  isFocused
++}: Pick<Props, 'navigation' | 'route' | 'isFocused'>) {
++  const event = navigation.emit({
++    type: 'tabPress',
++    target: route.key,
++    canPreventDefault: true
++  })
+ 
+-  const handlePress = useStableFn(() => {
+-    const event = navigation.emit({
+-      type: 'tabPress',
++  if (event.defaultPrevented) return false
++  if (!isFocused) {
++    navigation.navigate(route.name)
++  } else {
++    // 通知点击了底栏
++    navigation.emit({
++      type: `${EVENT_APP_TAB_PRESS}|${route.name}`,
+       target: route.key,
+       canPreventDefault: true
+     })
++  }
++  return true
++}
+ 
+-    if (!isFocused && !event.defaultPrevented) {
+-      navigation.navigate(route.name)
+-    } else if (isFocused && !event.defaultPrevented) {
+-      // 通知点击了底栏
+-      navigation.emit({
+-        type: `${EVENT_APP_TAB_PRESS}|${route.name}`,
+-        target: route.key,
+-        canPreventDefault: true
+-      })
+-    }
++function TabBarItem({ navigation, route, config, isFocused }: Props) {
++  const isHorizontal = WSA || _.isPad || _.isLandscape
++
++  const handlePress = useStableFn(() => {
++    pressTab({ navigation, route, isFocused })
+   })
+ 
+   return (
 diff --git a/src/navigations/tab-bar/styles.ts b/src/navigations/tab-bar/styles.ts
-index a324bfa..acbb79b 100644
+index a324bfa..eb2fe95 100644
 --- a/src/navigations/tab-bar/styles.ts
 +++ b/src/navigations/tab-bar/styles.ts
-@@ -19,11 +19,31 @@ export const styles = _.create({
+@@ -19,11 +19,32 @@ export const styles = _.create({
      elevation: 0,
      overflow: 'hidden'
    },
@@ -81,9 +125,10 @@ index a324bfa..acbb79b 100644
 +    maxWidth: 540,
 +    padding: 4
 +  },
-+  glass: {
-+    ..._.absoluteFill,
-+    borderRadius: 29
++  native: {
++    width: '100%',
++    maxWidth: 600,
++    height: 96
 +  },
 +  frost: {
 +    ..._.absoluteFill,
@@ -104,29 +149,198 @@ index a324bfa..acbb79b 100644
    }
  })
 diff --git a/src/navigations/tab-bar/types.ts b/src/navigations/tab-bar/types.ts
-index 0706bda..f7d04fa 100644
+index 0706bda..f0ecc40 100644
 --- a/src/navigations/tab-bar/types.ts
 +++ b/src/navigations/tab-bar/types.ts
-@@ -4,6 +4,7 @@
+@@ -4,6 +4,8 @@
   * @Last Modified by: czy0729
   * @Last Modified time: 2026-11-29 12:00:00
   */
 +import type { PropsWithChildren } from 'react'
++import type { ColorValue, NativeSyntheticEvent, ViewProps } from 'react-native'
  import type { IconfontNames, Navigation, Paths } from '@types'
  
  /** 底部 Tab 路由名集合 (BOTTOM_TABS 名称的唯一定义来源) */
-@@ -59,3 +60,5 @@ export type Props = {
+@@ -59,3 +61,13 @@ export type Props = {
    descriptors: Descriptors
    navigation: Navigation
  }
 +
-+export type SurfaceProps = PropsWithChildren<Pick<Props, 'state'>>
++export type SurfaceProps = PropsWithChildren<Pick<Props, 'state' | 'navigation'>>
++
++export type NativeTabsProps = ViewProps & {
++  tabs: { key: string; label: string; symbol: string }[]
++  selection: { key: string; revision: string }
++  accent: ColorValue
++  dark: boolean
++  onTabPress: (event: NativeSyntheticEvent<{ key: string }>) => void
++}
+diff --git a/modules/bangumi-tabs/expo-module.config.json b/modules/bangumi-tabs/expo-module.config.json
+new file mode 100644
+index 0000000..c09aab0
+--- /dev/null
++++ b/modules/bangumi-tabs/expo-module.config.json
+@@ -0,0 +1,6 @@
++{
++  "platforms": ["apple"],
++  "apple": {
++    "modules": ["BangumiTabsModule"]
++  }
++}
+diff --git a/modules/bangumi-tabs/ios/BangumiTabs.podspec b/modules/bangumi-tabs/ios/BangumiTabs.podspec
+new file mode 100644
+index 0000000..34ba0fe
+--- /dev/null
++++ b/modules/bangumi-tabs/ios/BangumiTabs.podspec
+@@ -0,0 +1,13 @@
++Pod::Spec.new do |s|
++  s.name = 'BangumiTabs'
++  s.version = '1.0.0'
++  s.summary = 'Bangumi native iOS tab bar'
++  s.author = 'Bangumi'
++  s.homepage = 'https://github.com/czy0729/Bangumi'
++  s.platforms = { :ios => '16.4' }
++  s.source = { git: '' }
++  s.static_framework = true
++  s.dependency 'ExpoModulesCore'
++  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
++  s.source_files = '**/*.swift'
++end
+diff --git a/modules/bangumi-tabs/ios/BangumiTabsModule.swift b/modules/bangumi-tabs/ios/BangumiTabsModule.swift
+new file mode 100644
+index 0000000..b45e1fc
+--- /dev/null
++++ b/modules/bangumi-tabs/ios/BangumiTabsModule.swift
+@@ -0,0 +1,112 @@
++/*
++ * @Author: Codex
++ * @Date: 2026-12-25
++ * @Last Modified by: Codex
++ * @Last Modified time: 2026-12-25
++ *
++ * 使用系统 UITabBar 显示底部频道，路由选中状态来自 React Navigation。
++ */
++import ExpoModulesCore
++import UIKit
++
++public final class BangumiTabsModule: Module {
++  public func definition() -> ModuleDefinition {
++    Name("BangumiTabs")
++
++    Constant("available") {
++      if #available(iOS 26.0, *) {
++        return Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool != true
++      }
++      return false
++    }
++
++    View(BangumiTabBarView.self) {
++      Events("onTabPress")
++      Prop("tabs") { (view, tabs: [[String: String]]) in
++        view.updateTabs(tabs)
++      }
++      Prop("selection") { (view, selection: [String: String]) in
++        view.selectedKey = selection["key"]
++      }
++      Prop("accent") { (view, color: UIColor?) in
++        view.bar.tintColor = color
++      }
++      Prop("dark") { (view, dark: Bool) in
++        view.overrideUserInterfaceStyle = dark ? .dark : .light
++      }
++      OnViewDidUpdateProps { view in
++        view.syncSelection()
++      }
++    }
++  }
++}
++
++final class BangumiTabBarView: ExpoView, UITabBarDelegate, UIGestureRecognizerDelegate {
++  let bar = UITabBar()
++  let onTabPress = EventDispatcher()
++  var selectedKey: String?
++  private var tabs: [[String: String]] = []
++  private var repeatCandidate: UITabBarItem?
++
++  required init(appContext: AppContext? = nil) {
++    super.init(appContext: appContext)
++    bar.delegate = self
++    bar.translatesAutoresizingMaskIntoConstraints = false
++    addSubview(bar)
++    NSLayoutConstraint.activate([
++      bar.leadingAnchor.constraint(equalTo: leadingAnchor),
++      bar.trailingAnchor.constraint(equalTo: trailingAnchor),
++      bar.centerYAnchor.constraint(equalTo: centerYAnchor)
++    ])
++    let tap = UITapGestureRecognizer(target: self, action: #selector(repeatedTap))
++    tap.cancelsTouchesInView = false
++    tap.delegate = self
++    bar.addGestureRecognizer(tap)
++  }
++
++  func updateTabs(_ items: [[String: String]]) {
++    guard items != tabs else { return }
++    tabs = items
++    repeatCandidate = nil
++    bar.setItems(items.enumerated().map { index, tab in
++      let symbol = tab["symbol"] ?? "circle"
++      let image = UIImage(systemName: symbol) ?? UIImage(systemName: "circle")
++      let item = UITabBarItem(title: tab["label"], image: image, tag: index)
++      item.selectedImage = UIImage(systemName: symbol + ".fill") ?? image
++      return item
++    }, animated: false)
++  }
++
++  func syncSelection() {
++    guard let key = selectedKey, let index = tabs.firstIndex(where: { $0["key"] == key }),
++          let items = bar.items, items.indices.contains(index) else { return }
++    if bar.selectedItem !== items[index] { bar.selectedItem = items[index] }
++  }
++
++  func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
++    repeatCandidate = nil
++    guard tabs.indices.contains(item.tag), let key = tabs[item.tag]["key"] else { return }
++    onTabPress(["key": key])
++  }
++
++  // 仅在系统未发送重复点击回调时补发一次。
++  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
++    repeatCandidate = nil
++    var target = touch.view
++    while let view = target, view !== bar {
++      if let control = view as? UIControl, control.isSelected {
++        repeatCandidate = bar.selectedItem
++        break
++      }
++      target = view.superview
++    }
++    return repeatCandidate != nil
++  }
++
++  @objc private func repeatedTap() {
++    DispatchQueue.main.async { [weak self] in
++      guard let self, let item = self.repeatCandidate, item === self.bar.selectedItem else { return }
++      self.tabBar(self.bar, didSelect: item)
++    }
++  }
++}
+diff --git a/modules/bangumi-tabs/package.json b/modules/bangumi-tabs/package.json
+new file mode 100644
+index 0000000..ebbe9a3
+--- /dev/null
++++ b/modules/bangumi-tabs/package.json
+@@ -0,0 +1,5 @@
++{
++  "name": "bangumi-tabs",
++  "version": "1.0.0",
++  "private": true
++}
 diff --git a/src/navigations/tab-bar/surface.ios.tsx b/src/navigations/tab-bar/surface.ios.tsx
 new file mode 100644
-index 0000000..79d2b9f
+index 0000000..36e9e9e
 --- /dev/null
 +++ b/src/navigations/tab-bar/surface.ios.tsx
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,117 @@
 +/*
 + * @Author: Codex
 + * @Date: 2026-12-25
@@ -135,21 +349,77 @@ index 0000000..79d2b9f
 + *
 + * iOS 底栏：系统玻璃背景和跟随路由的选中指示器
 + */
++import { useState } from 'react'
 +import { View } from 'react-native'
 +import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 +import { useSafeAreaInsets } from 'react-native-safe-area-context'
-+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect'
++import { requireNativeView, requireOptionalNativeModule } from 'expo'
 +import { observer } from 'mobx-react'
 +import { BlurView } from '@_/base/blur-view'
 +import { _ } from '@stores'
 +import { stl } from '@utils'
++import { useStableFn } from '@utils/hooks'
++import { TAB_CONFIG_BY_NAME } from './config'
++import { pressTab } from './item'
 +import { styles } from './styles'
 +
-+import type { SurfaceProps } from './types'
++import type { NativeTabsProps, SurfaceProps, TabName } from './types'
 +
-+const nativeGlass = isLiquidGlassAvailable() && isGlassEffectAPIAvailable()
++const symbols: Record<TabName, string> = {
++  Discovery: 'house',
++  Timeline: 'clock',
++  Home: 'star',
++  Rakuen: 'bubble.left',
++  User: 'person',
++  Tinygrail: 'trophy'
++}
 +
-+function TabBarSurface({ state, children }: SurfaceProps) {
++const NativeTabs = requireOptionalNativeModule<{ available: boolean }>('BangumiTabs')?.available
++  ? requireNativeView<NativeTabsProps>('BangumiTabs')
++  : null
++
++function TabBarSurface({ state, navigation, children }: SurfaceProps) {
++  const { bottom, left, right } = useSafeAreaInsets()
++  const [revision, setRevision] = useState(0)
++  const handlePress = useStableFn<Parameters<NativeTabsProps['onTabPress']>, void>(
++    ({ nativeEvent }) => {
++      const route = state.routes.find(item => item.key === nativeEvent.key)
++      // UIKit 已先行选中，路由拒绝跳转时同步回当前项。
++      if (
++        !route ||
++        !pressTab({ navigation, route, isFocused: state.routes[state.index] === route })
++      ) {
++        setRevision(value => value + 1)
++      }
++    }
++  )
++
++  if (!NativeTabs) return <FrostedTabs state={state}>{children}</FrostedTabs>
++
++  return (
++    <View
++      pointerEvents='box-none'
++      style={stl(styles.dock, { bottom: Math.max(0, bottom - 12), left, right })}
++    >
++      <NativeTabs
++        style={styles.native}
++        tabs={state.routes.map(({ name, key }) => {
++          const config = TAB_CONFIG_BY_NAME[name]
++          return { key, label: config.label, symbol: symbols[config.name] }
++        })}
++        selection={{ key: state.routes[state.index].key, revision: String(revision) }}
++        dark={_.isDark}
++        accent={_.colorMain}
++        onTabPress={handlePress}
++      />
++    </View>
++  )
++}
++
++const FrostedTabs = observer(function FrostedTabs({
++  state,
++  children
++}: Pick<SurfaceProps, 'state' | 'children'>) {
 +  const { bottom, left, right } = useSafeAreaInsets()
 +  const index = state.index
 +  const width = 100 / state.routes.length
@@ -168,18 +438,9 @@ index 0000000..79d2b9f
 +      })}
 +    >
 +      <View style={styles.capsule}>
-+        {nativeGlass ? (
-+          <GlassView
-+            pointerEvents='none'
-+            style={styles.glass}
-+            glassEffectStyle='regular'
-+            colorScheme={_.isDark ? 'dark' : 'light'}
-+          />
-+        ) : (
-+          <View pointerEvents='none' style={styles.frost}>
-+            <BlurView style={_.absoluteFill} />
-+          </View>
-+        )}
++        <View pointerEvents='none' style={styles.frost}>
++          <BlurView style={_.absoluteFill} />
++        </View>
 +        <View style={styles.track}>
 +          <Animated.View
 +            pointerEvents='none'
@@ -194,7 +455,7 @@ index 0000000..79d2b9f
 +      </View>
 +    </View>
 +  )
-+}
++})
 +
 +export default observer(TabBarSurface)
 diff --git a/src/navigations/tab-bar/surface.tsx b/src/navigations/tab-bar/surface.tsx
