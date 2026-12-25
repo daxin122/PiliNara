@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     name: Bangumi 8.42.4
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -123,7 +123,7 @@ jobs:
           }
 
           cd ios
-          if (pod install || (sleep 35 && pod install)) 2>&1 | tee "$RUNNER_TEMP/pod-install.log"; then
+          if (pod install || (sleep 35 && pod install) || (sleep 75 && pod install)) 2>&1 | tee "$RUNNER_TEMP/pod-install.log"; then
             echo "pod install OK"
           else
             {
