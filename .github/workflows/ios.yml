@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     name: Bangumi 8.42.4
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
