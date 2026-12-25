@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     name: Bangumi 8.42.4
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -220,7 +220,7 @@ jobs:
           mkdir -p "$payload_root/Payload"
           cp -R "$app_path" "$payload_root/Payload/"
 
-          asset_name="Bangumi-UITabBar-v${{ env.VERSION }}.ipa"
+          asset_name="Bangumi-UITabBar-Low-v${{ env.VERSION }}.ipa"
           target_ipa="$GITHUB_WORKSPACE/$asset_name"
           (cd "$payload_root" && zip -qr "$target_ipa" Payload)
 
@@ -267,7 +267,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bangumi-uitabbar-ipa-v${{ env.VERSION }}
+          name: bangumi-uitabbar-low-ipa-v${{ env.VERSION }}
           path: |
             ${{ env.IPA_PATH }}
             ${{ env.SHA_PATH }}
