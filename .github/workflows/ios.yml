@@ -38,13 +38,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           archive: false
-          name: Kazumi-2.5.1-LiquidGlass-CleanGrid
-          path: app/Kazumi-2.5.1-LiquidGlass-CleanGrid.ipa
+          name: Kazumi-2.5.1-LiquidGlass-SyncFix
+          path: app/Kazumi-2.5.1-LiquidGlass-SyncFix.ipa
           if-no-files-found: error
       - name: Verify
         working-directory: app
         run: |
-          unzip -tq Kazumi-2.5.1-LiquidGlass-CleanGrid.ipa
+          unzip -tq Kazumi-2.5.1-LiquidGlass-SyncFix.ipa
           xcrun lipo Payload/Runner.app/Runner -verify_arch arm64
           LC_ALL=C grep -aq 'liquid_glass/tab_bar' Payload/Runner.app/Runner
           plutil -lint Payload/Runner.app/Info.plist
