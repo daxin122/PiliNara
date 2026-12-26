@@ -86,11 +86,16 @@ class GlassTabBar extends StatefulWidget {
   /// How much of the bottom of the page the bar covers: use it as the bottom padding of scrolling pages.
   /// Pass the same [forceDart] you give the bar.
   static double coverOf(BuildContext context, {bool forceDart = false}) {
+    if (GlassSupport.native && !forceDart) return slotHeight;
+    return dartBarHeight + _bottomGap(context);
+  }
+
+  static double _bottomGap(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    if (GlassSupport.native && !forceDart) {
-      return slotHeight + (bottom > 12 ? bottom - 12 : 0);
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return clampDouble(bottom, 8, 18);
     }
-    return dartBarHeight + (bottom > 0 ? bottom : 16);
+    return bottom > 0 ? bottom : 16;
   }
 
   @override
@@ -185,12 +190,10 @@ class _GlassTabBarState extends State<GlassTabBar> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.paddingOf(context).bottom;
-
     if (!_native) {
       _forgetNativeView();
       return Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, bottom > 0 ? bottom : 16),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, GlassTabBar._bottomGap(context)),
         child: _DartTabBar(
           tabs: widget.tabs,
           selected: widget.selected,
@@ -203,20 +206,18 @@ class _GlassTabBarState extends State<GlassTabBar> {
       );
     }
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottom > 12 ? bottom - 12 : 0),
-      child: SizedBox(
-        height: GlassTabBar.slotHeight,
-        child: UiKitView(
-          viewType: 'liquid_glass/tab_bar',
-          creationParams: _creationParams ??= _params(context),
-          creationParamsCodec: const StandardMessageCodec(),
-          onPlatformViewCreated: _attach,
-          // Touches inside the slot belong to UIKit (the lens follows the finger while dragging).
-          gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
-            Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-          },
-        ),
+    // The 96pt slot already leaves room below the centered UIKit bar.
+    return SizedBox(
+      height: GlassTabBar.slotHeight,
+      child: UiKitView(
+        viewType: 'liquid_glass/tab_bar',
+        creationParams: _creationParams ??= _params(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _attach,
+        // Touches inside the slot belong to UIKit (the lens follows the finger while dragging).
+        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+          Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+        },
       ),
     );
   }
