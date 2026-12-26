@@ -1,0 +1,50 @@
+name: Kazumi 2.5.1 Bangumi episodes
+on:
+  push:
+    branches: [kazumi-clean-grid-251]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            navigation.patch
+            build-kazumi.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Predidit/Kazumi
+          ref: 3f28ae8b90579a71b5d28e3c7e588fb578c78566
+          path: app
+          persist-credentials: false
+      - run: git -C app apply ../navigation.patch
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+      - name: Prepare native tools
+        run: |
+          command -v cmake || brew install cmake
+          command -v ninja || brew install ninja
+          xcodebuild -version
+      - name: Build unsigned IPA
+        working-directory: app
+        run: bash ../build-kazumi.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: Kazumi-2.5.1-LiquidGlass-CleanGrid
+          path: app/Kazumi-2.5.1-LiquidGlass-CleanGrid.ipa
+          if-no-files-found: error
+      - name: Verify
+        working-directory: app
+        run: |
+          unzip -tq Kazumi-2.5.1-LiquidGlass-CleanGrid.ipa
+          xcrun lipo Payload/Runner.app/Runner -verify_arch arm64
+          LC_ALL=C grep -aq 'liquid_glass/tab_bar' Payload/Runner.app/Runner
+          plutil -lint Payload/Runner.app/Info.plist
