@@ -44,8 +44,25 @@ void main() {
     addTearDown(() {
       GlassSupport.debugNative = false;
     });
-    await tester.pumpWidget(bar(0, (_) {}));
-    expect(find.byType(UiKitView), findsOneWidget);
+    for (final inset in [0.0, 21.0, 34.0]) {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(padding: EdgeInsets.only(bottom: inset)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Builder(
+              builder: (context) {
+                expect(GlassTabBar.coverOf(context), GlassTabBar.slotHeight);
+                return bar(0, (_) {});
+              },
+            ),
+          ),
+        ),
+      );
+      final slot = tester.getRect(find.byType(UiKitView));
+      expect(slot.height, GlassTabBar.slotHeight);
+      expect(slot.bottom, tester.getRect(find.byType(Align).first).bottom);
+    }
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('main layout switches tabs and its last row clears the bar', (
